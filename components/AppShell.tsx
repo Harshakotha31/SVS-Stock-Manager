@@ -20,6 +20,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [ready, setReady] = useState(false);
+  const [telugu, setTelugu] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) { setReady(true); return; }
@@ -43,6 +44,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (path === "/login") return <>{children}</>;
   if (!ready) return <div className="loading">Loading SVS Stock Manager…</div>;
 
+  const navLabels: Record<string, string> = telugu ? { Dashboard: "డాష్‌బోర్డ్", Inventory: "స్టాక్", Purchases: "కొనుగోళ్లు", "Billing & Sales": "బిల్లింగ్", "Stock Adjustments": "స్టాక్ సవరణ", "Staff & Permissions": "సిబ్బంది", Accounts: "అకౌంట్స్" } : {};
+
   return (
     <div className="layout">
       <aside className="sidebar">
@@ -52,7 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <nav>
           {links.map(([label, href, icon]) => (
             <Link key={href} href={href} className={`nav-link ${path === href || (href !== "/" && path.startsWith(href)) ? "active" : ""}`}>
-              <span className="nav-icon">{icon}</span>{label}
+              <span className="nav-icon">{icon}</span>{navLabels[label] || label}
             </Link>
           ))}
         </nav>
@@ -65,7 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <main className="main">
         <header className="topbar">
           <div><span className="eyebrow">SRI VIJAYA LAKSHMI</span><div className="topbar-title">Jewellery ERP</div></div>
-          <div className="topbar-right"><span className="status-dot"/> Secure workspace <span className="avatar">SV</span></div>
+          <div className="topbar-right"><button className="button secondary" onClick={() => setTelugu(v => !v)}>{telugu ? "English" : "తెలుగు"}</button><span className="status-dot"/> Secure workspace <span className="avatar">SV</span></div>
         </header>
         <div className="content">{children}</div>
       </main>

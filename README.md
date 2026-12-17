@@ -1,124 +1,61 @@
 # SVS Stock Manager
 
-A Next.js + Supabase starter for **Sri Vijaya Lakshmi Silver Palace & Jewellery**.
+Updated project based on the uploaded GitHub source. Next.js 15 + React 19 + Supabase.
 
-This repository is a deployable foundation, not a finished production ERP. The dashboard and expanded inventory workflow are connected to Supabase. Purchases, sales/billing, stock-count approval, staff role enforcement, accounts, GST invoice PDF, WhatsApp sharing and Telugu translations are included in the database/navigation plan but still need implementation and testing before live shop use.
+## Modules included in this project
 
-## 1. What is included now
+- Existing Supabase email/password login and dashboard
+- Existing inventory module: product records, opening stock, stock movements, owner edit/delete UI
+- Purchases: supplier name, invoice reference, product, pieces, grams, rate, making amount, GST field, payment status, recent purchase list; successful purchase posts stock through `svs_adjust_product_stock`
+- Billing & sales: customer, item, weight, rate, making, wastage, GST field, old-metal exchange credit, payment method/received, recent sales, browser print / Save as PDF, WhatsApp share
+- Stock adjustments: physical count entry, submitted sessions, Owner/Manager approval function and stock movement audit trail
+- Staff: view existing auth profiles, assign role/language, activate/deactivate; auth users must first be created in Supabase Authentication
+- Accounts: sales/purchases/collections summary and expense entry/list
+- Telugu toggle for the application navigation labels
 
-- Responsive ivory-and-gold application layout
-- Email/password login using Supabase Auth
-- Inventory product creation, listing, search and category/stock filters
-- Edit product details without silently overwriting stock balances
-- Opening stock and recorded stock updates through a database function and stock movement log
-- Piece-wise, weight-wise or combined tracking fields
-- Low-stock thresholds by pieces and grams
-- Dashboard totals based on saved product records
-- Database schema for purchases, sales, suppliers, customers, exchanges, expenses, stock counts and audit logs
-- Vercel-ready Next.js project
+## Important limitations - read before using live stock
 
-No sample stock figures are inserted. The dashboard starts empty until you add real products.
+This is an expanded operational starter, not a fully audited jewellery ERP. The browser currently sends several sequential Supabase requests for a purchase or sale; they are **not one atomic database transaction**. If a step fails after a header or item is inserted, verify the database before retrying to avoid duplicates or mismatched stock. Do not use it for live billing until it has been tested with sample records and reviewed.
 
-## 2. Create Supabase database
+The current schema originally creates broad authenticated-user RLS policies. The owner-only inventory SQL only restricts product update/delete; it does not constitute complete role-based access control for every module. Do not invite staff or enter sensitive live business data until a complete role-based RLS review is applied. Hiding buttons in the UI is not security.
 
-1. Go to https://supabase.com and create a new project.
-2. Open **SQL Editor** in the Supabase dashboard.
-3. Open `supabase/schema.sql` from this project, copy all SQL and run it.
-4. Open `supabase/inventory_functions.sql`, copy the entire file into a **new SQL Editor query**, and run it. This installs the transaction-safe stock update function used by the Inventory screen.
-5. Go to **Project Settings → API**.
-6. Copy the Project URL and the `anon` / publishable key. Do not use a `service_role` key in the browser or in GitHub.
+The Staff page does not create Supabase Auth users or send invitations. Create each staff login in Supabase → Authentication → Users, then refresh Staff and set their role. The database trigger creates a default Sales profile.
 
-## 3. Run locally (Windows)
+The Accounts page is a basic summary and expense register, not a full ledger, reconciliation or statutory P&L. The sales print action uses the browser print dialog; it is not a formatted downloadable invoice PDF generator. WhatsApp sharing opens a prefilled message; it does not attach a PDF. Telugu translation currently covers navigation labels only, not every field or message.
 
-Install Node.js LTS from https://nodejs.org.
+## Setup / update existing Supabase project
 
-Open this folder in VS Code, then open Terminal:
+Do not create a new Supabase project if you are continuing the existing SVS app. Keep the existing project URL, anon/publishable key and owner login.
 
-```bash
-npm install
-```
+1. In Supabase SQL Editor, run `supabase/schema.sql` only if the database has not already been initialized. Do not rerun the base schema casually on a live database.
+2. Run `supabase/inventory_functions.sql` if not already installed.
+3. Run `supabase/inventory_owner_permissions.sql` if you need the inventory owner update/delete policy. Review the policies first; do not run on a production database without a backup.
+4. Run `supabase/stock_count_approval.sql` to enable stock-count approval. It depends on the first two SQL files.
+5. Check the owner profile in `public.profiles` has role `owner` and `is_active = true`.
 
-Copy `.env.example` to `.env.local`, then fill in your Supabase URL and anon key:
+## Environment variables
+
+Set these in Vercel → Project → Settings → Environment Variables:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 ```
 
-Start the website:
+Never put a Supabase `service_role` or `sb_secret_` key in the browser or GitHub. Do not upload `.env.local`.
+
+## Local build
 
 ```bash
-npm run dev
+npm install
+npm run lint
+npm run build
 ```
 
-Open http://localhost:3000.
+## Vercel update
 
-## 4. Create your owner login
+Upload/commit the contents of this project folder to the existing GitHub repository, preserving `.env` settings in Vercel. Vercel should deploy from the connected GitHub branch. After deployment, test with sample products and small test transactions before any real use.
 
-1. In Supabase, open **Authentication → Users**.
-2. Add a user using the owner's email and a strong password (or enable the sign-up flow you prefer).
-3. The database trigger creates a profile with the default `sales` role.
-4. For the initial owner account only, run this SQL in Supabase SQL Editor, replacing the email:
+## GST and exchange note
 
-```sql
-update public.profiles
-set role = 'owner', full_name = 'Kotha Peddanna'
-where id = (
-  select id from auth.users where email = 'YOUR-OWNER-EMAIL'
-);
-```
-
-Do not expose database admin/service-role credentials in the browser.
-
-## 5. Deploy to Vercel
-
-1. Create a private GitHub repository, for example `svs-stock-manager`.
-2. Upload/push all files from this folder to the repository. Do **not** upload `.env.local`.
-3. In Vercel choose **Add New → Project**, import the GitHub repository.
-4. In Vercel → Project → **Settings → Environment Variables**, add:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-5. Deploy. For later changes, push commits to GitHub and Vercel will redeploy.
-
-## 6. Business details for invoice implementation
-
-- Sri Vijaya Lakshmi Silver Palace & Jewellery
-- Kakumanu Bazar, Narasaraopet
-- GSTIN: 37ATEPK11977P2Z1
-- Phone: 9949274667
-- Proprietor: Kotha Peddanna
-
-These details are documentation only at this stage; a tax invoice generator is not implemented yet.
-
-## 7. Important GST note
-
-The app schema stores the taxable amount, GST rate, GST amount and exchange credit separately. Do not assume that old-metal exchange credit automatically reduces the taxable value. Ask your chartered accountant to confirm the correct treatment for your specific silver sale and exchange cases before issuing live GST invoices. The sample schema defaults to a 3% field value, but it does not calculate or certify tax compliance.
-
-## 8. Before using with staff or real stock
-
-The starter schema enables row-level security but its initial policies allow any authenticated user to access the business tables. This is acceptable only for a controlled initial owner-only test. **Do not invite staff or enter sensitive live business data until role-based RLS policies, server-side permission checks, audit logging for all stock movements, backup/restore and security review are implemented.**
-
-Also not yet implemented: atomic stock updates on sale/purchase, invoice numbering, PDF/print, WhatsApp share, Telugu UI, staff invite/disable, manager approval workflow, barcode scanning, image uploads, accounts ledger and reports. These are the next development stages.
-
-## 9. Suggested build order
-
-1. Harden authentication and role-based permissions.
-2. Add purchase entry with stock movement records and supplier ledger.
-3. Add sales billing with atomic stock deduction and invoice PDF.
-4. Add old silver/gold exchange ledger and CA-approved GST calculation rules.
-5. Add physical stock count, manager approval and audit trail.
-6. Add staff management, Telugu labels, WhatsApp bill sharing and reports.
-7. Test on staging with sample data before importing actual stock.
-
-
-## Inventory owner controls update
-
-This update adds Edit and Delete actions for the Owner account only. Staff users do not see those controls. Supabase Row Level Security also enforces owner-only UPDATE and DELETE on `public.products`.
-
-### Apply the database policy
-1. Open Supabase SQL Editor.
-2. Open `supabase/inventory_owner_permissions.sql` from this project.
-3. Run the complete SQL file.
-4. Upload the project files to the existing GitHub repository and wait for Vercel deployment.
-
-Products with stock movement history may be blocked from deletion by the database foreign key. Keep those products for audit history; use a future archive/disable feature rather than deleting transaction history.
+GST rate is editable in the form and defaults to 3%; this is not tax advice or a certification of compliance. Old-metal exchange credit is stored separately from the taxable amount. Confirm GST valuation and exchange treatment for your transaction with your chartered accountant before issuing tax invoices.
