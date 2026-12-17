@@ -2,13 +2,15 @@
 
 A Next.js + Supabase starter for **Sri Vijaya Lakshmi Silver Palace & Jewellery**.
 
-This repository is a deployable foundation, not a finished production ERP. The dashboard and inventory product-entry flow are connected to Supabase. Purchases, sales/billing, stock-count approval, staff role enforcement, accounts, GST invoice PDF, WhatsApp sharing and Telugu translations are included in the database/navigation plan but still need implementation and testing before live shop use.
+This repository is a deployable foundation, not a finished production ERP. The dashboard and expanded inventory workflow are connected to Supabase. Purchases, sales/billing, stock-count approval, staff role enforcement, accounts, GST invoice PDF, WhatsApp sharing and Telugu translations are included in the database/navigation plan but still need implementation and testing before live shop use.
 
 ## 1. What is included now
 
 - Responsive ivory-and-gold application layout
 - Email/password login using Supabase Auth
-- Inventory product creation and listing
+- Inventory product creation, listing, search and category/stock filters
+- Edit product details without silently overwriting stock balances
+- Opening stock and recorded stock updates through a database function and stock movement log
 - Piece-wise, weight-wise or combined tracking fields
 - Low-stock thresholds by pieces and grams
 - Dashboard totals based on saved product records
@@ -22,8 +24,9 @@ No sample stock figures are inserted. The dashboard starts empty until you add r
 1. Go to https://supabase.com and create a new project.
 2. Open **SQL Editor** in the Supabase dashboard.
 3. Open `supabase/schema.sql` from this project, copy all SQL and run it.
-4. Go to **Project Settings → API**.
-5. Copy the Project URL and the `anon` / publishable key. Do not use a `service_role` key in the browser or in GitHub.
+4. Open `supabase/inventory_functions.sql`, copy the entire file into a **new SQL Editor query**, and run it. This installs the transaction-safe stock update function used by the Inventory screen.
+5. Go to **Project Settings → API**.
+6. Copy the Project URL and the `anon` / publishable key. Do not use a `service_role` key in the browser or in GitHub.
 
 ## 3. Run locally (Windows)
 
@@ -106,3 +109,16 @@ Also not yet implemented: atomic stock updates on sale/purchase, invoice numberi
 5. Add physical stock count, manager approval and audit trail.
 6. Add staff management, Telugu labels, WhatsApp bill sharing and reports.
 7. Test on staging with sample data before importing actual stock.
+
+
+## Inventory owner controls update
+
+This update adds Edit and Delete actions for the Owner account only. Staff users do not see those controls. Supabase Row Level Security also enforces owner-only UPDATE and DELETE on `public.products`.
+
+### Apply the database policy
+1. Open Supabase SQL Editor.
+2. Open `supabase/inventory_owner_permissions.sql` from this project.
+3. Run the complete SQL file.
+4. Upload the project files to the existing GitHub repository and wait for Vercel deployment.
+
+Products with stock movement history may be blocked from deletion by the database foreign key. Keep those products for audit history; use a future archive/disable feature rather than deleting transaction history.
