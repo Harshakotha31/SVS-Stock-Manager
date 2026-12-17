@@ -7,6 +7,7 @@ type Product = { id: string; sku: string; name: string; quantity: number; net_we
 type Session = { id: string; status: string; notes: string | null; created_by: string | null; created_at: string; submitted_at?: string | null; reviewed_by?: string | null; review_note?: string | null; approved_at?: string | null };
 type CountItem = { id: string; session_id: string; product_id: string; system_quantity: number; counted_quantity: number; system_weight_g: number; counted_weight_g: number; difference_note: string | null; product?: Product };
 type Profile = { role: string; full_name: string | null };
+type Movement = { id: string; product_id: string; movement_type: string; quantity_delta: number; weight_delta_g: number; note: string | null; created_at: string; created_by: string | null; product?: Product };
 
 const fmt = (v: number) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const date = (v: string) => new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -15,6 +16,7 @@ export default function AdjustmentsPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [items, setItems] = useState<CountItem[]>([]);
+  const [movements, setMovements] = useState<Movement[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [role, setRole] = useState("sales");
   const [notes, setNotes] = useState("");
@@ -30,15 +32,18 @@ export default function AdjustmentsPage() {
     setLoading(true);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setLoading(false); notify("Please sign in again.", true); return; }
-    const [{ data: profile, error: profileError }, { data: productRows, error: productError }, { data: sessionRows, error: sessionError }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: productRows, error: productError }, { data: sessionRows, error: sessionError }, { data: movementRows, error: movementError }] = await Promise.all([
       supabase.from("profiles").select("role,full_name").eq("id", auth.user.id).maybeSingle(),
       supabase.from("products").select("id,sku,name,quantity,net_weight_g,tracking_mode").order("name"),
-      supabase.from("stock_count_sessions").select("id,status,notes,created_by,created_at,submitted_at,reviewed_by,review_note,approved_at").order("created_at", { ascending: false }).limit(50)
+      supabase.from("stock_count_sessions").select("id,status,notes,created_by,created_at,submitted_at,reviewed_by,review_note,approved_at").order("created_at", { ascending: false }).limit(50),
+      supabase.from("stock_movements").select("id,product_id,movement_type,quantity_delta,weight_delta_g,note,created_at,created_by").order("created_at", { ascending: false }).limit(100)
     ]);
     if (profileError) notify(`Could not read your staff role: ${profileError.message}`, true);
     else setRole((profile as Profile | null)?.role ?? "sales");
     if (productError) notify(`Could not load products: ${productError.message}`, true); else setProducts((productRows ?? []) as Product[]);
     if (sessionError) notify(`Could not load count sessions: ${sessionError.message}`, true); else setSessions((sessionRows ?? []) as Session[]);
+    if (movementError) notify(`Could not load movement history: ${movementError.message}`, true);
+    else { const productMap = new Map((productRows ?? []).map((p: any) => [p.id, p as Product])); setMovements(((movementRows ?? []) as Movement[]).map((m) => ({ ...m, product: productMap.get(m.product_id) }))); }
     const activeId = sessionId || selected || sessionRows?.[0]?.id || "";
     setSelected(activeId);
     if (activeId) {
@@ -136,6 +141,11 @@ export default function AdjustmentsPage() {
         </>}
       </section>
     </div>
-    <section className="panel" style={{ marginTop: 18 }}><div className="panel-header"><div><h2>Stock movement history</h2><p>Append-only transaction records, including approved count adjustments.</p></div></div><p className="muted">Open the Accounts / reports area or product movement history to inspect individual movement records. This page does not directly overwrite product stock balances.</p></section>
+    <section className="panel" style={{ marginTop: 18 }}>
+      <div className="panel-header"><div><h2>Permanent stock movement history</h2><p>Latest 100 recorded movements. Approved counts appear here as adjustment transactions.</p></div><button className="secondary-btn" onClick={() => void load(selected)}>Refresh history</button></div>
+      {movements.length === 0 ? <div className="empty">No stock movements recorded yet.</div> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Date</th><th>Product</th><th>Transaction</th><th>Pieces Δ</th><th>Weight Δ</th><th>Note</th></tr></thead><tbody>
+        {movements.map((m) => <tr key={m.id}><td>{date(m.created_at)}</td><td><strong>{m.product?.name ?? "Product"}</strong><small>{m.product?.sku ?? m.product_id}</small></td><td>{m.movement_type.replaceAll("_", " ")}</td><td>{Number(m.quantity_delta) > 0 ? "+" : ""}{fmt(Number(m.quantity_delta))}</td><td>{Number(m.weight_delta_g) > 0 ? "+" : ""}{fmt(Number(m.weight_delta_g))} g</td><td>{m.note || "—"}</td></tr>)}
+      </tbody></table></div>}
+    </section>
   </>;
 }
